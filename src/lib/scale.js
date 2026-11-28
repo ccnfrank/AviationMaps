@@ -24,16 +24,26 @@ export function parseScale(text) {
   return a > 0 && b > 0 ? b / a : null;
 }
 
+// Escalas do menu, como denominador (1:N). Cartas aéreas: área terminal, ICAO e de rota.
+// Cartas terrestres: as séries topográficas e de estradas, do detalhe ao mapa de país.
+export const AERIAL_SCALES = [250000, 500000, 1000000, 2000000];
+export const LAND_SCALES = [2000, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000];
+
+// Escala no formato do idioma: "1:1.000.000" em português, "1:1,000,000" em inglês.
+export function formatScale(denominator, language = "en") {
+  return `1:${new Intl.NumberFormat(language).format(denominator)}`;
+}
+
 // Distância real, em metros, correspondente a `cm` centímetros medidos no mapa.
 export function groundMeters(cm, denominator) {
   return (cm / 100) * denominator;
 }
 
 // Distância real, nas unidades do tipo de mapa:
-// - aviação e náutico: milhas náuticas (NM);
+// - aviação: milhas náuticas (NM);
 // - terrestre: metros para trechos curtos e quilômetros a partir de 1 km.
 export function realDistance(meters, type) {
-  if (type === "aviation" || type === "sea") return { value: meters / NM_METERS, unit: "NM" };
+  if (type === "aviation") return { value: meters / NM_METERS, unit: "NM" };
   return meters < 1000 ? { value: meters, unit: "m" } : { value: meters / 1000, unit: "km" };
 }
 

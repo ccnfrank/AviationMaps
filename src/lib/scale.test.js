@@ -1,5 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { NM_METERS, formatDistance, groundMeters, parseScale } from "./scale";
+import { AERIAL_SCALES, LAND_SCALES, NM_METERS, formatDistance, formatScale, groundMeters, parseScale } from "./scale";
+
+describe("escalas do menu", () => {
+  it("cartas aéreas e terrestres, em denominadores", () => {
+    expect(AERIAL_SCALES).toEqual([250000, 500000, 1000000, 2000000]);
+    expect(LAND_SCALES[0]).toBe(2000);
+    expect(LAND_SCALES.at(-1)).toBe(5000000);
+  });
+
+  it("cada escala do menu volta para o mesmo denominador ao ser lida", () => {
+    for (const n of [...AERIAL_SCALES, ...LAND_SCALES]) {
+      expect(parseScale(`1:${n}`)).toBe(n);
+    }
+  });
+
+  it("formata no separador de milhar do idioma", () => {
+    expect(formatScale(1000000, "en")).toBe("1:1,000,000");
+    expect(formatScale(1000000, "pt")).toBe("1:1.000.000");
+    expect(formatScale(2000, "pt")).toBe("1:2.000");
+  });
+});
 
 describe("escala digitada", () => {
   it("aceita 1:N, só N, e N com separador de milhar", () => {
@@ -36,9 +56,8 @@ describe("medida do mapa em distância real", () => {
     expect(formatDistance(groundMeters(1, 50000), "land", "en")).toBe("500 m");
   });
 
-  it("aviação e náutico mostram milhas náuticas", () => {
+  it("aviação mostra milhas náuticas", () => {
     expect(formatDistance(10000, "aviation", "en")).toBe("5.4 NM");
-    expect(formatDistance(10000, "sea", "en")).toBe("5.4 NM");
     expect(formatDistance(NM_METERS, "aviation", "en")).toBe("1 NM");
   });
 

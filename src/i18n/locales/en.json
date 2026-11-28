@@ -195,10 +195,15 @@
     "group": "Map scale",
     "type": "Map type",
     "aviation": "Aviation",
-    "sea": "Nautical",
     "land": "Land",
     "label": "Map scale",
-    "title": "Map scale, for example 1:1000000"
+    "title": "Map scale: choose the scale of the chart",
+    "placeholder": "Scale",
+    "menu": "Scales",
+    "aerialCharts": "Aeronautical charts",
+    "landCharts": "Land charts",
+    "none": "No scale",
+    "chooseType": "Choose the map type to see its scales"
   },
   "protractor": {
     "toggle": "Protractor",
@@ -358,8 +363,9 @@
       {
         "title": "Map scale",
         "paragraphs": [
-          "Choose the map type: Aviation and Nautical measure in nautical miles (NM); Land measures in metres and kilometres. Then type the scale, for example 1:1000000.",
-          "With a scale, measurements and routes show real distances. An invalid scale is marked in red."
+          "Choose the map type: Aviation measures in nautical miles (NM); Land measures in metres and kilometres. Then open the scale button: it lists the scales of the type you chose.",
+          "With a scale, measurements and routes show real distances. Choose No scale at the bottom of the menu to clear it.",
+          "With the menu open, the arrow keys move between the scales, Enter picks one and Esc closes the menu."
         ]
       },
       {

@@ -195,10 +195,15 @@
     "group": "Escala do mapa",
     "type": "Tipo de mapa",
     "aviation": "Aviação",
-    "sea": "Aquático",
     "land": "Terrestre",
     "label": "Escala do mapa",
-    "title": "Escala do mapa, por exemplo 1:1000000"
+    "title": "Escala do mapa: escolha a escala da carta",
+    "placeholder": "Escala",
+    "menu": "Escalas",
+    "aerialCharts": "Cartas aéreas",
+    "landCharts": "Cartas terrestres",
+    "none": "Sem escala",
+    "chooseType": "Escolha o tipo do mapa para ver as escalas"
   },
   "protractor": {
     "toggle": "Transferidor",
@@ -358,8 +363,9 @@
       {
         "title": "Escala do mapa",
         "paragraphs": [
-          "Escolha o tipo do mapa: Aviação e Náutico medem em milhas náuticas (NM); Terra mede em metros e km. Depois digite a escala, por exemplo 1:1000000.",
-          "Com a escala, as medidas e a rota mostram distância real. Escala inválida fica marcada em vermelho."
+          "Escolha o tipo do mapa: Aviação mede em milhas náuticas (NM); Terra mede em metros e km. Depois abra o botão da escala: ele lista as escalas do tipo escolhido.",
+          "Com a escala, as medidas e a rota mostram distância real. Para tirar a escala, escolha Sem escala no fim do menu.",
+          "Com o menu aberto, as setas movem entre as escalas, Enter escolhe uma e Esc fecha o menu."
         ]
       },
       {

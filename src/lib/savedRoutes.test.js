@@ -40,6 +40,13 @@ describe("rotas salvas", () => {
     expect(saved).toMatchObject({ declination: "", declinationSide: "W", scaleText: "", mapType: null });
   });
 
+  it("rota salva com o tipo náutico (que saiu do menu) abre como aviação, com a mesma distância em NM", () => {
+    localStorage.setItem(KEY, JSON.stringify([
+      { id: "r1", mapKey: "carta|1", name: "Antiga", savedAt: 1, plots: [], winds: [], mapType: "sea", scaleText: "1:1000000" },
+    ]));
+    expect(listRoutes("carta|1")[0].mapType).toBe("aviation");
+  });
+
   it("cada mapa vê só as próprias rotas", () => {
     saveRoute("a|1", "Rota A", route());
     saveRoute("b|1", "Rota B", route());

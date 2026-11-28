@@ -32,10 +32,12 @@ function writeAll(list) {
   }
 }
 
-// Rotas deste mapa, da mais nova para a mais antiga.
+// Rotas deste mapa, da mais nova para a mais antiga. O tipo "sea" (náutico, que saiu do menu) vira "aviation":
+// as duas medem em milhas náuticas, então a distância da rota antiga continua a mesma.
 export function listRoutes(mapKey) {
   return readAll()
     .filter((r) => r.mapKey === mapKey)
+    .map((r) => (r.mapType === "sea" ? { ...r, mapType: "aviation" } : r))
     .sort((a, b) => b.savedAt - a.savedAt);
 }
 

@@ -80,9 +80,9 @@ describe("botão de plotar na barra da visualização", () => {
   const entry = { name: "capa.png", size: 10, file: new File(["x"], "capa.png") };
   const nav = { hasPrev: false, hasNext: false, onPrev: () => {}, onNext: () => {}, onClose: () => {} };
 
-  it("fica à direita do campo de escala", () => {
+  it("fica à direita do botão de escala", () => {
     render(<Preview entry={entry} {...nav} />);
-    const scale = screen.getByRole("textbox", { name: "Map scale" });
+    const scale = screen.getByRole("button", { name: "Map scale" });
     const plot = screen.getByRole("button", { name: "Plot points" });
     expect(scale.compareDocumentPosition(plot) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

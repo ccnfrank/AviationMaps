@@ -69,7 +69,7 @@ export default function Preview({
   const [protractor, setProtractor] = useState(null);    // { surface, pivot, cursor, locked }
   const [declination, setDeclination] = useState("");    // texto digitado: variação magnética em graus, sem sinal
   const [declinationSide, setDeclinationSide] = useState("W"); // lado da variação: "E" (leste) ou "W" (oeste)
-  const [mapType, setMapType] = useState(null);          // escala: "aviation", "sea" ou "land" (null: sem tipo)
+  const [mapType, setMapType] = useState(null);          // escala: "aviation" ou "land" (null: sem tipo)
   const [scaleText, setScaleText] = useState("");        // escala digitada, p. ex. "1:1000000"
   // Pontos plotados: cada clique marca um ponto numerado. { id, surface, x, y } em unidades da superfície.
   const [plotOn, setPlotOn] = useState(false);
