@@ -139,7 +139,20 @@
     "kmh": "km/h",
     "unitAria": "Unidade de velocidade: nós ou km/h",
     "magneticAria": "Vento magnético (desligado = verdadeiro)",
-    "editTitle": "Duplo clique para corrigir direção, velocidade, referência e TAS"
+    "editTitle": "Duplo clique para corrigir direção, velocidade, referência e TAS",
+    "sourceManual": "Manual",
+    "sourceApi": "API",
+    "modeAria": "Origem do vento: manual ou API",
+    "altitude": "Altitude",
+    "altitudeAria": "Altitude do vento, em pés",
+    "hours": "Quando",
+    "hoursAria": "Horário da previsão",
+    "hourNow": "Agora",
+    "hourAhead": "+{{h}} h",
+    "fetching": "Consultando o vento…",
+    "noAirport": "Nenhum aeródromo encontrado para {{icao}}.",
+    "credit": "Dados: Open-Meteo (CC BY 4.0)",
+    "validAt": "Previsão para {{time}}"
   },
   "route": {
     "total": "Rota",
@@ -387,6 +400,8 @@
           "A seta aponta para onde o vento vai: vento de 280° aponta para 100°. A velocidade aparece embaixo da seta. Clicar numa seta não cria ponto.",
           "Plote quantos ventos precisar. Cada um tem a sua direção, velocidade, referência (°V/°M) e TAS (velocidade verdadeira); a TAS é opcional, mas um trecho que usa um vento sem TAS pede a TAS. O botão de unidade no formulário alterna entre nós e km/h, e converte os números já digitados.",
           "Ao clicar no mapa, aparece o transferidor no ponto, e os graus mudam conforme você move o mouse. O segundo clique fixa o ângulo, que vira a direção do vento: aponte para onde o vento vem. Depois digite a velocidade e, se quiser, a TAS.",
+          "Vento pela API (só no app de desktop): na caixa, escolha API em vez de Manual. Digite o código ICAO do aeródromo, escolha a altitude (de 3000 a 39000 ft) e o horário (agora, ou 6, 12 ou 24 horas à frente), e pressione Enter. O app busca a previsão de vento daquele aeródromo e põe a seta no ponto clicado. A direção e a velocidade vêm da previsão; a TAS continua opcional. Passe o mouse sobre a seta para ver a origem e a hora da previsão.",
+          "O vento da API vem do modelo GFS, pelo Open-Meteo. É uma previsão, não um boletim oficial, e pode ser diferente do vento que você encontra em voo.",
           "Corrigir um vento: dê duplo clique na seta ou no rótulo da velocidade. O formulário abre com os valores atuais; Enter confirma, Esc cancela.",
           "Backspace apaga a última seta; a lixeira apaga todas."
         ]
@@ -558,7 +573,8 @@
       {
         "title": "Observação",
         "items": [
-          "Cmd ou Ctrl com + e - continuam sendo o zoom do navegador, e não o zoom da imagem."
+          "Cmd ou Ctrl com + e - continuam sendo o zoom do navegador, e não o zoom da imagem.",
+          "O vento pela API envia só o código ICAO do aeródromo ao aviationweather.gov e as coordenadas dele ao Open-Meteo. Nada dos seus mapas ou pastas é enviado."
         ]
       }
     ]

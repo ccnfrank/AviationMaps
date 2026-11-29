@@ -65,6 +65,61 @@ async fn fetch_taf(icao: String) -> Result<String, String> {
     fetch_report("taf", &icao).await
 }
 
+// Aeródromo (latitude e longitude) do aviationweather.gov, no mesmo formato do METAR. Vazio se o código não existe.
+#[tauri::command]
+async fn fetch_airport(icao: String) -> Result<String, String> {
+    fetch_report("airport", &icao).await
+}
+
+// Previsão de vento em altitude da Open-Meteo (modelo GFS, sem chave), para um ponto. A consulta sai daqui pelo mesmo
+// motivo do METAR. Devolve o JSON cru: quem chama escolhe a hora e interpola a altitude.
+const OPEN_METEO_FORECAST: &str = "https://api.open-meteo.com/v1/forecast";
+
+// Níveis de pressão que a previsão traz, do chão para o alto (hPa).
+const PRESSURE_LEVELS_HPA: [u32; 16] = [1000, 975, 950, 925, 900, 850, 800, 700, 600, 500, 400, 300, 250, 200, 150, 100];
+
+// URL da previsão horária: velocidade, direção e altura geopotencial de cada nível, em nós e em GMT.
+// Latitude e longitude fora da faixa, ou não finitas, são recusadas.
+fn forecast_url(lat: f64, lon: f64) -> Result<String, String> {
+    if !lat.is_finite() || !lon.is_finite() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        return Err("coordenadas inválidas".into());
+    }
+    let variables: Vec<String> = PRESSURE_LEVELS_HPA
+        .iter()
+        .flat_map(|p| {
+            [
+                format!("wind_speed_{p}hPa"),
+                format!("wind_direction_{p}hPa"),
+                format!("geopotential_height_{p}hPa"),
+            ]
+        })
+        .collect();
+    Ok(format!(
+        "{}?latitude={}&longitude={}&hourly={}&models=gfs_seamless&wind_speed_unit=kn&timezone=GMT&forecast_days=2",
+        OPEN_METEO_FORECAST,
+        lat,
+        lon,
+        variables.join(",")
+    ))
+}
+
+#[tauri::command]
+async fn fetch_forecast_winds(lat: f64, lon: f64) -> Result<String, String> {
+    let url = forecast_url(lat, lon)?;
+    let client = reqwest::Client::builder()
+        .user_agent("MapReader/1.0 (app desktop)")
+        .timeout(std::time::Duration::from_secs(15))
+        .build()
+        .map_err(|e| e.to_string())?;
+    let response = client.get(url).send().await.map_err(|e| e.to_string())?;
+    response
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .text()
+        .await
+        .map_err(|e| e.to_string())
+}
+
 // NOTAM e ROTAER da AISWEB (DECEA), a fonte oficial no Brasil. A API pede a ApiKey e a ApiPass, que cada
 // pessoa pede ao DECEA: elas vêm da janela e não ficam no código. A busca sai daqui, como o METAR (CORS).
 // O host é o aisweb.decea.mil.br: o www.aisweb.aer.mil.br, usado por clientes antigos, não respondeu.
@@ -135,7 +190,15 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .manage(OpenedFolder::default())
-        .invoke_handler(tauri::generate_handler![allow_folder, take_opened_folder, fetch_metar, fetch_taf, fetch_aisweb])
+        .invoke_handler(tauri::generate_handler![
+            allow_folder,
+            take_opened_folder,
+            fetch_metar,
+            fetch_taf,
+            fetch_airport,
+            fetch_forecast_winds,
+            fetch_aisweb
+        ])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
@@ -208,6 +271,27 @@ mod tests {
         assert!(!valid_aisweb_area("notam&apiKey=x"));
     }
 
+    #[test]
+    fn forecast_url_leva_coordenadas_modelo_e_todos_os_niveis() {
+        let url = forecast_url(-23.6285, -46.6549).unwrap();
+        assert!(url.starts_with("https://api.open-meteo.com/v1/forecast?"));
+        assert!(url.contains("latitude=-23.6285"));
+        assert!(url.contains("longitude=-46.6549"));
+        assert!(url.contains("models=gfs_seamless"));
+        assert!(url.contains("wind_speed_unit=kn"));
+        assert!(url.contains("timezone=GMT"));
+        assert!(url.contains("forecast_days=2"));
+        assert!(url.contains("wind_speed_1000hPa,wind_direction_1000hPa,geopotential_height_1000hPa"));
+        assert!(url.contains("geopotential_height_100hPa"));
+    }
+
+    #[test]
+    fn forecast_url_recusa_coordenadas_fora_da_faixa() {
+        assert!(forecast_url(91.0, 0.0).is_err());
+        assert!(forecast_url(0.0, 181.0).is_err());
+        assert!(forecast_url(f64::NAN, 0.0).is_err());
+    }
+
     // Consulta a AISWEB de verdade, com as credenciais de quem roda (nunca no código).
     // Rodar com: AISWEB_API_KEY=... AISWEB_API_PASS=... cargo test -- --ignored
     #[test]
@@ -219,6 +303,17 @@ mod tests {
         assert!(rotaer.contains("AeroCode"));
         let notam = tauri::async_runtime::block_on(aisweb_query("notam", "SBSP", &key, &pass)).unwrap();
         assert!(notam.contains("notam"));
+    }
+
+    // Consulta o aeródromo e a previsão de vento de verdade. Rodar com: cargo test -- --ignored consulta_vento_em_altitude_ao_vivo
+    #[test]
+    #[ignore]
+    fn consulta_vento_em_altitude_ao_vivo() {
+        let airport = tauri::async_runtime::block_on(fetch_report("airport", "SBSP")).unwrap();
+        assert!(airport.contains("\"lat\""));
+        let forecast = tauri::async_runtime::block_on(fetch_forecast_winds(-23.6285, -46.6549)).unwrap();
+        assert!(forecast.contains("wind_speed_850hPa"));
+        assert!(forecast.contains("geopotential_height_200hPa"));
     }
 
     // Consulta a internet de verdade. Rodar com: cargo test -- --ignored

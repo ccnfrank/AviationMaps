@@ -15,3 +15,11 @@ describe("idioma", () => {
     expect(readLanguage()).toBe("pt");
   });
 });
+
+describe("textos do vento", () => {
+  it("vento tem as mesmas chaves em inglês e português", async () => {
+    const en = (await import("./locales/en.json")).default;
+    const pt = (await import("./locales/pt.json")).default;
+    expect(Object.keys(pt.wind).sort()).toEqual(Object.keys(en.wind).sort());
+  });
+});

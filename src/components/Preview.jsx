@@ -76,7 +76,7 @@ export default function Preview({
   const [plots, setPlots] = useState([]);
   // Vento: cada clique no mapa abre a entrada; ao confirmar, uma seta fica no ponto.
   const [windOn, setWindOn] = useState(false);
-  const [winds, setWinds] = useState([]);           // setas: { id, surface, x, y, dir, speed, magnetic, tas }; tas em nós, opcional, de cada vento
+  const [winds, setWinds] = useState([]);           // setas: { id, surface, x, y, dir, speed, magnetic, tas, source?, validAt? }; tas em nós, opcional, de cada vento; source e validAt só nos ventos da API
   const [windPending, setWindPending] = useState(null); // { surface, x, y, dir? }: aguardando direção, velocidade e TAS
   // Transferidor do vento: o centro é o clique que abre o formulário; o ponteiro aponta de onde o vento vem.
   // O segundo clique fixa o ângulo (vira a direção) e deixa a seta parada. { surface, pivot, cursor, locked }.
@@ -538,10 +538,10 @@ export default function Preview({
   };
   const cancelWindEdit = () => setWindEditId(null);
   // Cada vento leva a sua direção, velocidade, referência e TAS (em nós; null se não digitada).
-  const submitWind = ({ dir, speed, magnetic = false, tas = null }) => {
+  const submitWind = ({ dir, speed, magnetic = false, tas = null, source, validAt }) => {
     if (!windPending) return;
     const { surface, x, y } = windPending;
-    setWinds((list) => [...list, { id: `${Date.now()}-${list.length}`, surface, x, y, dir, speed, magnetic, tas }]);
+    setWinds((list) => [...list, { id: `${Date.now()}-${list.length}`, surface, x, y, dir, speed, magnetic, tas, source, validAt }]);
     setWindPending(null);
     setWindAim(null);
   };

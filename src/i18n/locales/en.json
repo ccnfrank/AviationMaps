@@ -139,7 +139,20 @@
     "kmh": "km/h",
     "unitAria": "Speed unit: knots or km/h",
     "magneticAria": "Magnetic wind (off = true)",
-    "editTitle": "Double-click to correct direction, speed, reference and TAS"
+    "editTitle": "Double-click to correct direction, speed, reference and TAS",
+    "sourceManual": "Manual",
+    "sourceApi": "API",
+    "modeAria": "Wind source: manual or API",
+    "altitude": "Altitude",
+    "altitudeAria": "Wind altitude, in feet",
+    "hours": "When",
+    "hoursAria": "Forecast time",
+    "hourNow": "Now",
+    "hourAhead": "+{{h}} h",
+    "fetching": "Fetching the wind…",
+    "noAirport": "No airport found for {{icao}}.",
+    "credit": "Data: Open-Meteo (CC BY 4.0)",
+    "validAt": "Forecast for {{time}}"
   },
   "route": {
     "total": "Route",
@@ -387,6 +400,8 @@
           "The arrow points to where the wind blows to: a wind from 280° points to 100°. The speed appears under the arrow. Clicking an arrow does not add a point.",
           "Plot as many winds as you need. Each one has its own direction, speed, reference (°V/°M) and TAS (true airspeed); the TAS is optional, but a leg that uses a wind without TAS asks for it. The unit button in the form switches between knots and km/h, and converts the numbers already typed.",
           "When you click the map, a protractor appears at that point, and the degrees change as you move the mouse. The second click fixes the angle, which becomes the wind direction: point to where the wind comes from. Then type the speed and, if you want, the TAS.",
+          "Wind from the API (desktop app only): in the box, choose API instead of Manual. Type the airport's ICAO code, choose the altitude (3000 to 39000 ft) and the time (now, or 6, 12 or 24 hours ahead), then press Enter. The app looks up the wind forecast for that airport and places the arrow where you clicked. The direction and speed come from the forecast; the TAS is still optional. Hover over the arrow to see the source and the forecast time.",
+          "The API wind comes from the GFS model, through Open-Meteo. It is a forecast, not an official bulletin, and it can differ from the wind you actually find in flight.",
           "Correct a wind: double-click the arrow or its speed label. The form opens with the current values; Enter confirms, Esc cancels.",
           "Backspace removes the last arrow; the trash icon clears all of them."
         ]
@@ -558,7 +573,8 @@
       {
         "title": "Note",
         "items": [
-          "Cmd or Ctrl with + and - still control the browser's zoom, not the image's zoom."
+          "Cmd or Ctrl with + and - still control the browser's zoom, not the image's zoom.",
+          "The wind from the API sends only the airport's ICAO code to aviationweather.gov and its coordinates to Open-Meteo. Nothing from your maps or folders is sent."
         ]
       }
     ]

@@ -745,6 +745,17 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 
 .wind-form__btn:hover { color: var(--text); background: var(--line); }
 .wind-form__btn[type="submit"] { color: var(--accent); }
 .wind-form__btn:disabled { opacity: .4; cursor: default; background: transparent; }
+/* Modo API: seletor de origem, campos de altitude e horário, legenda da origem e a atribuição do Open-Meteo */
+.wind-form__mode { display: inline-flex; align-items: center; gap: 2px; }
+.wind-form__mode .wind-form__ref:disabled { opacity: .4; cursor: default; }
+.wind-form__input--icao { width: 64px; text-transform: uppercase; }
+.wind-form__select {
+  height: 26px; padding: 0 var(--s-2); border: 0; border-radius: 999px;
+  background: var(--field); color: var(--text); font-size: var(--fs-sm); font-variant-numeric: tabular-nums;
+}
+.wind-form__select:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--accent); }
+.wind-form__note { color: var(--muted); font-size: var(--fs-xs); }
+.wind-form__error { color: var(--danger); font-size: var(--fs-xs); }
 /* Total da rota, embaixo do nome do arquivo: a barra de ferramentas fica só com os controles */
 .preview__route { color: var(--c-audio); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Calibração: o tamanho real do traço de referência, digitado na própria barra de ferramentas */

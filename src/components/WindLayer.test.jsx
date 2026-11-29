@@ -1,7 +1,11 @@
-import { render, screen, fireEvent } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import MeasureLayer from "./MeasureLayer";
 import { WindForm } from "./WindLayer";
+import { fetchWindAloft } from "../lib/windAloft";
+
+// Só a consulta à API é trocada; as constantes e a matemática seguem as de verdade.
+vi.mock("../lib/windAloft", async (importOriginal) => ({ ...(await importOriginal()), fetchWindAloft: vi.fn() }));
 
 // jsdom não faz layout: o SVG ocupa uma área de 100 × 100 px, e a superfície tem 200 × 200 unidades.
 const setupLayer = (props = {}) => {
@@ -217,5 +221,99 @@ describe("direção vinda do transferidor no mapa", () => {
     expect(screen.getByRole("spinbutton", { name: "Wind direction, in degrees, where it comes from" })).toHaveValue(270);
     rerender(<WindForm x={0} y={0} viewW={100} viewH={100} dirFromMap={45} onSubmit={() => {}} onCancel={() => {}} />);
     expect(screen.getByRole("spinbutton", { name: "Wind direction, in degrees, where it comes from" })).toHaveValue(45);
+  });
+});
+
+describe("vento pela API no formulário", () => {
+  const DIR = () => screen.queryByRole("spinbutton", { name: "Wind direction, in degrees, where it comes from" });
+  const apiForm = (props = {}) => {
+    const handlers = { onSubmit: vi.fn(), onCancel: vi.fn() };
+    render(<WindForm x={0} y={0} viewW={100} viewH={100} apiAvailable {...handlers} {...props} />);
+    return handlers;
+  };
+  const chooseApi = () => fireEvent.click(screen.getByRole("button", { name: "API" }));
+  const confirm = () => fireEvent.click(screen.getByRole("button", { name: "Add wind" }));
+
+  beforeEach(() => {
+    vi.mocked(fetchWindAloft).mockReset();
+  });
+
+  it("vento novo tem Manual e API; no modo API somem direção e velocidade", () => {
+    apiForm();
+    expect(screen.getByRole("button", { name: "Manual" })).toHaveAttribute("aria-pressed", "true");
+    expect(DIR()).toBeInTheDocument();
+    chooseApi();
+    expect(DIR()).toBeNull();
+    expect(screen.queryByRole("spinbutton", { name: "Wind speed" })).toBeNull();
+    expect(screen.getByRole("textbox", { name: "Airport ICAO code" })).toBeInTheDocument();
+  });
+
+  it("API fica desabilitada fora do app de desktop", () => {
+    apiForm({ apiAvailable: false });
+    expect(screen.getByRole("button", { name: "API" })).toBeDisabled();
+  });
+
+  // Review Focus 1: ICAO mal formado não chega à rede e mostra o aviso.
+  it("ICAO com espaço mostra o aviso e não consulta", () => {
+    apiForm();
+    chooseApi();
+    fireEvent.change(screen.getByRole("textbox", { name: "Airport ICAO code" }), { target: { value: "SB SP" } });
+    confirm();
+    expect(screen.getByText("Type the ICAO code with 4 letters or numbers, e.g. SBSP.")).toBeInTheDocument();
+    expect(fetchWindAloft).not.toHaveBeenCalled();
+  });
+
+  it("confirmar no modo API usa o vento consultado, com a origem e a hora", async () => {
+    vi.mocked(fetchWindAloft).mockResolvedValueOnce({ dir: 270, speed: 15, validAt: "2026-11-29T10:00Z", source: "API · GFS" });
+    const { onSubmit } = apiForm();
+    chooseApi();
+    fireEvent.change(screen.getByRole("textbox", { name: "Airport ICAO code" }), { target: { value: "SBSP" } });
+    confirm();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({ dir: 270, speed: 15, magnetic: false, tas: null, source: "API · GFS", validAt: "2026-11-29T10:00Z" }),
+    );
+    expect(fetchWindAloft).toHaveBeenCalledWith({ icao: "SBSP", altitudeFt: 6000, hoursAhead: 0 });
+  });
+
+  // Review Focus 2: aeródromo desconhecido não cria seta.
+  it("ICAO desconhecido mostra o aviso e não cria seta", async () => {
+    vi.mocked(fetchWindAloft).mockRejectedValueOnce(new Error("AIRPORT_NOT_FOUND"));
+    const { onSubmit } = apiForm();
+    chooseApi();
+    fireEvent.change(screen.getByRole("textbox", { name: "Airport ICAO code" }), { target: { value: "ZZZZ" } });
+    confirm();
+    expect(await screen.findByText("No airport found for ZZZZ.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  // Review Focus 3: falha de rede mantém o formulário e os campos, sem seta.
+  it("falha de rede mostra a mensagem geral e mantém o ICAO digitado", async () => {
+    vi.mocked(fetchWindAloft).mockRejectedValueOnce(new Error("HTTP 400"));
+    const { onSubmit } = apiForm();
+    chooseApi();
+    const icao = screen.getByRole("textbox", { name: "Airport ICAO code" });
+    fireEvent.change(icao, { target: { value: "SBSP" } });
+    confirm();
+    expect(await screen.findByText("Could not fetch right now. Check the connection and try again.")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+    expect(icao).toHaveValue("SBSP");
+  });
+
+  it("vento da API em edição mostra a origem e a hora, sem o seletor de origem", () => {
+    apiForm({ initial: { dir: 270, speed: 15, source: "API · GFS", validAt: "2026-11-29T10:00Z" } });
+    expect(screen.queryByRole("button", { name: "API" })).toBeNull();
+    expect(screen.getByText(/API · GFS · Forecast for 2026-11-29 10:00Z/)).toBeInTheDocument();
+  });
+});
+
+describe("seta de vento da API", () => {
+  it("traz a origem e a hora da previsão no título da seta", () => {
+    const { container } = setupLayer({ windOn: true, winds: [{ ...arrow, source: "API · GFS", validAt: "2026-11-29T10:00Z" }] });
+    expect(container.querySelector(".wind-arrow title").textContent).toBe("API · GFS · 2026-11-29 10:00Z");
+  });
+
+  it("seta manual não tem título", () => {
+    const { container } = setupLayer({ windOn: true, winds: [arrow] });
+    expect(container.querySelector(".wind-arrow title")).toBeNull();
   });
 });

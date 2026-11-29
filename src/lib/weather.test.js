@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchMetar, fetchTaf, isValidIcao, normalizeIcao } from "./weather";
+import { fetchAirport, fetchForecastWinds, fetchMetar, fetchTaf, isValidIcao, normalizeIcao } from "./weather";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
 
@@ -45,5 +45,29 @@ describe("consulta de METAR e TAF", () => {
   it("erro do Rust chega como rejeição", async () => {
     vi.mocked(invoke).mockRejectedValueOnce("HTTP 429 Too Many Requests");
     await expect(fetchMetar("SBSP")).rejects.toBe("HTTP 429 Too Many Requests");
+  });
+});
+
+describe("aeródromo e previsão de vento", () => {
+  beforeEach(() => {
+    vi.mocked(invoke).mockReset();
+  });
+
+  it("pede o aeródromo ao Rust e devolve o primeiro item (com lat e lon)", async () => {
+    vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify([{ icaoId: "SBSP", lat: -23.6285, lon: -46.6549 }]));
+    expect(await fetchAirport("SBSP")).toEqual({ icaoId: "SBSP", lat: -23.6285, lon: -46.6549 });
+    expect(invoke).toHaveBeenCalledWith("fetch_airport", { icao: "SBSP" });
+  });
+
+  it("aeródromo sem dado (corpo vazio) devolve null", async () => {
+    vi.mocked(invoke).mockResolvedValueOnce("");
+    expect(await fetchAirport("ZZZZ")).toBeNull();
+  });
+
+  it("pede a previsão ao Rust com lat e lon, e devolve o JSON parseado", async () => {
+    const forecast = { hourly: { time: ["2026-11-29T10:00"] } };
+    vi.mocked(invoke).mockResolvedValueOnce(JSON.stringify(forecast));
+    expect(await fetchForecastWinds(-23.6, -46.6)).toEqual(forecast);
+    expect(invoke).toHaveBeenCalledWith("fetch_forecast_winds", { lat: -23.6, lon: -46.6 });
   });
 });

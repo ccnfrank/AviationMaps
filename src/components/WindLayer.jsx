@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { formatNumber } from "../lib/measure";
 import { formatBearing } from "../lib/route";
 import { fromKnots, parseTas, parseWind, toKnots, windArrow } from "../lib/wind";
+import { ALTITUDES_FT, HOURS_AHEAD, fetchWindAloft } from "../lib/windAloft";
+import { isValidIcao, isWeatherAvailable, normalizeIcao } from "../lib/weather";
 
 // Setas de vento, dentro do SVG da camada de medição. `length` é o comprimento da seta, em unidades da superfície.
 // Option + clique numa seta apaga o vento (`onDelete` recebe o id). Sem Option, o clique segue como antes.
@@ -23,6 +25,8 @@ export function WindArrows({ winds, length, onDelete }) {
           onDelete(w.id);
         }}
       >
+        {/* Vento da API: a origem e a hora da previsão aparecem ao passar o mouse. */}
+        {w.source && <title>{`${w.source} · ${(w.validAt ?? "").replace("T", " ")}`}</title>}
         {/* Faixa transparente e larga sobre a haste: dá área de clique à seta fina. */}
         <line className="wind-hit" x1={arrow.start.x} y1={arrow.start.y} x2={arrow.end.x} y2={arrow.end.y} vectorEffect="non-scaling-stroke" />
         <line x1={arrow.start.x} y1={arrow.start.y} x2={arrow.end.x} y2={arrow.end.y} vectorEffect="non-scaling-stroke" />
@@ -76,12 +80,26 @@ const fieldNumber = (v) => (Number.isInteger(Math.round(v * 10) / 10) ? String(M
 // `initial` ({ dir, speed, tas em nós, magnetic }) preenche o formulário para corrigir uma seta existente.
 // A TAS é de cada vento: é opcional, e sem ela o trecho que usa este vento pede a TAS na rota.
 // `dirFromMap` é a direção apontada no mapa (transferidor): quando chega ou muda, preenche o campo da direção.
-export function WindForm({ x, y, viewW, viewH, unit = "kt", onUnit, initial = null, dirFromMap = null, onSubmit, onCancel }) {
+export function WindForm({ x, y, viewW, viewH, unit = "kt", onUnit, initial = null, dirFromMap = null, apiAvailable = isWeatherAvailable(), onSubmit, onCancel }) {
   const { t } = useTranslation();
   const [dir, setDir] = useState(initial ? fieldNumber(initial.dir) : "");
   const [speed, setSpeed] = useState(initial ? fieldNumber(fromKnots(initial.speed, unit)) : "");
   const [tas, setTas] = useState(initial?.tas != null ? fieldNumber(fromKnots(initial.tas, unit)) : "");
   const [magnetic, setMagnetic] = useState(Boolean(initial?.magnetic));
+  // Origem do vento novo: "manual" (direção e velocidade digitadas) ou "api" (consulta na previsão). Edição é sempre manual.
+  const [mode, setMode] = useState("manual");
+  const [icao, setIcao] = useState("");
+  const [altitude, setAltitude] = useState(6000);
+  const [hours, setHours] = useState(0);
+  const [apiPhase, setApiPhase] = useState("idle"); // idle | loading
+  const [apiError, setApiError] = useState("");     // mensagem já traduzida, ou "" sem erro
+  const apiMode = !initial && mode === "api";
+  // Trocar a origem limpa o erro da consulta anterior.
+  const switchMode = (next) => {
+    setMode(next);
+    setApiError("");
+  };
+  const latest = useRef(0);
   const dirRef = useRef(null);
   useEffect(() => {
     dirRef.current?.focus();
@@ -96,6 +114,34 @@ export function WindForm({ x, y, viewW, viewH, unit = "kt", onUnit, initial = nu
   const submit = (e) => {
     e.preventDefault();
     if (parsed && !tasInvalid) onSubmit({ dir: parsed.dir, speed: toKnots(parsed.speed, unit), magnetic, tas: tasKnots });
+  };
+  // Modo API: confirma com o vento da previsão no ponto clicado. ICAO mal formado mostra o aviso, sem consultar.
+  // A busca é a última feita: uma resposta antiga não entra no formulário.
+  const submitApi = async (e) => {
+    e.preventDefault();
+    if (apiPhase === "loading") return;
+    const code = normalizeIcao(icao);
+    setIcao(code);
+    if (!isValidIcao(code)) {
+      latest.current += 1;
+      setApiError(t("weather.invalid"));
+      return;
+    }
+    const id = ++latest.current;
+    setApiPhase("loading");
+    setApiError("");
+    try {
+      const wind = await fetchWindAloft({ icao: code, altitudeFt: altitude, hoursAhead: hours });
+      if (id !== latest.current) return;
+      onSubmit({ dir: wind.dir, speed: wind.speed, magnetic: false, tas: tasKnots, source: wind.source, validAt: wind.validAt });
+    } catch (err) {
+      if (id !== latest.current) return;
+      if (err?.message === "AIRPORT_NOT_FOUND") setApiError(t("wind.noAirport", { icao: code }));
+      else if (err?.message === "INVALID_ICAO") setApiError(t("weather.invalid"));
+      else setApiError(t("weather.failed"));
+    } finally {
+      if (id === latest.current) setApiPhase("idle");
+    }
   };
   // Troca a unidade e converte o que já foi digitado na velocidade e na TAS.
   const switchUnit = () => {
@@ -123,41 +169,97 @@ export function WindForm({ x, y, viewW, viewH, unit = "kt", onUnit, initial = nu
     <form
       className="wind-form"
       style={{ left: `${(x / viewW) * 100}%`, top: `${(y / viewH) * 100}%` }}
-      onSubmit={submit}
+      onSubmit={apiMode ? submitApi : submit}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={onKeyDown}
     >
-      <label className="wind-form__field">
-        <span className="wind-form__name">{t("wind.direction")}</span>
-        <input
-          ref={dirRef}
-          className="wind-form__input"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          max="360"
-          step="1"
-          placeholder="0–360"
-          aria-label={t("wind.directionAria")}
-          value={dir}
-          onChange={(e) => setDir(e.target.value)}
-        />
-        <span className="wind-form__unit">°</span>
-      </label>
-      <label className="wind-form__field">
-        <span className="wind-form__name">{t("wind.speed")}</span>
-        <input
-          className="wind-form__input"
-          type="number"
-          inputMode="decimal"
-          min="0"
-          step="any"
-          aria-label={t("wind.speedAria")}
-          value={speed}
-          onChange={(e) => setSpeed(e.target.value)}
-        />
-        <span className="wind-form__unit">{unitText}</span>
-      </label>
+      {!initial && (
+        <span className="wind-form__mode" role="group" aria-label={t("wind.modeAria")}>
+          <button type="button" className="wind-form__ref" aria-pressed={!apiMode} onClick={() => switchMode("manual")}>
+            {t("wind.sourceManual")}
+          </button>
+          <button
+            type="button"
+            className="wind-form__ref"
+            aria-pressed={apiMode}
+            disabled={!apiAvailable}
+            title={apiAvailable ? undefined : t("weather.desktopOnly")}
+            onClick={() => switchMode("api")}
+          >
+            {t("wind.sourceApi")}
+          </button>
+        </span>
+      )}
+      {apiMode && (
+        <>
+          <label className="wind-form__field">
+            <input
+              className="wind-form__input wind-form__input--icao"
+              type="text"
+              aria-label={t("weather.icaoAria")}
+              placeholder={t("weather.icaoPlaceholder")}
+              value={icao}
+              onChange={(e) => setIcao(e.target.value)}
+            />
+          </label>
+          <label className="wind-form__field">
+            <span className="wind-form__name">{t("wind.altitude")}</span>
+            <select
+              className="wind-form__select"
+              aria-label={t("wind.altitudeAria")}
+              value={altitude}
+              onChange={(e) => setAltitude(Number(e.target.value))}
+            >
+              {ALTITUDES_FT.map((ft) => (
+                <option key={ft} value={ft}>{`${ft} ft`}</option>
+              ))}
+            </select>
+          </label>
+          <label className="wind-form__field">
+            <span className="wind-form__name">{t("wind.hours")}</span>
+            <select className="wind-form__select" aria-label={t("wind.hoursAria")} value={hours} onChange={(e) => setHours(Number(e.target.value))}>
+              {HOURS_AHEAD.map((h) => (
+                <option key={h} value={h}>{h === 0 ? t("wind.hourNow") : t("wind.hourAhead", { h })}</option>
+              ))}
+            </select>
+          </label>
+        </>
+      )}
+      {!apiMode && (
+        <>
+          <label className="wind-form__field">
+            <span className="wind-form__name">{t("wind.direction")}</span>
+            <input
+              ref={dirRef}
+              className="wind-form__input"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              max="360"
+              step="1"
+              placeholder="0–360"
+              aria-label={t("wind.directionAria")}
+              value={dir}
+              onChange={(e) => setDir(e.target.value)}
+            />
+            <span className="wind-form__unit">°</span>
+          </label>
+          <label className="wind-form__field">
+            <span className="wind-form__name">{t("wind.speed")}</span>
+            <input
+              className="wind-form__input"
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              aria-label={t("wind.speedAria")}
+              value={speed}
+              onChange={(e) => setSpeed(e.target.value)}
+            />
+            <span className="wind-form__unit">{unitText}</span>
+          </label>
+        </>
+      )}
       <label className="wind-form__field">
         <span className="wind-form__name">TAS</span>
         <input
@@ -181,22 +283,36 @@ export function WindForm({ x, y, viewW, viewH, unit = "kt", onUnit, initial = nu
       >
         {unitText}
       </button>
+      {!apiMode && (
+        <button
+          type="button"
+          className="wind-form__ref"
+          aria-pressed={magnetic}
+          onClick={() => setMagnetic((m) => !m)}
+          aria-label={t("wind.magneticAria")}
+          title={t("wind.magneticAria")}
+        >
+          {magnetic ? "°M" : "°V"}
+        </button>
+      )}
       <button
-        type="button"
-        className="wind-form__ref"
-        aria-pressed={magnetic}
-        onClick={() => setMagnetic((m) => !m)}
-        aria-label={t("wind.magneticAria")}
-        title={t("wind.magneticAria")}
+        type="submit"
+        className="wind-form__btn"
+        disabled={apiMode ? apiPhase === "loading" || tasInvalid : !parsed || tasInvalid}
+        aria-label={t("wind.add")}
+        title={t("wind.add")}
       >
-        {magnetic ? "°M" : "°V"}
-      </button>
-      <button type="submit" className="wind-form__btn" disabled={!parsed || tasInvalid} aria-label={t("wind.add")} title={t("wind.add")}>
         <Check strokeWidth={2} aria-hidden="true" />
       </button>
       <button type="button" className="wind-form__btn" onClick={onCancel} aria-label={t("common.cancel")} title={t("common.cancel")}>
         <X strokeWidth={2} aria-hidden="true" />
       </button>
+      {apiMode && <span className="wind-form__note">{t("wind.credit")}</span>}
+      {apiPhase === "loading" && <span className="wind-form__note">{t("wind.fetching")}</span>}
+      {apiError && <span className="wind-form__error" role="alert">{apiError}</span>}
+      {initial?.source && (
+        <span className="wind-form__note">{`${initial.source} · ${t("wind.validAt", { time: (initial.validAt ?? "").replace("T", " ") })}`}</span>
+      )}
     </form>
   );
 }

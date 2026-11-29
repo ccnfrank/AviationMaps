@@ -27,3 +27,13 @@ export async function fetchMetar(icao) {
 export async function fetchTaf(icao) {
   return firstReport(await invoke("fetch_taf", { icao }));
 }
+
+// Aeródromo da API (com lat e lon), ou null se o código não existe.
+export async function fetchAirport(icao) {
+  return firstReport(await invoke("fetch_airport", { icao }));
+}
+
+// Previsão de vento em altitude da Open-Meteo para um ponto: o JSON da resposta, como veio.
+export async function fetchForecastWinds(lat, lon) {
+  return JSON.parse(await invoke("fetch_forecast_winds", { lat, lon }));
+}
