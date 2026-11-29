@@ -164,7 +164,7 @@
   --metar-none: #3f3f46;
   --route-plane-edge: #ffffff;
   --route-halo: drop-shadow(0 0 1px #ffffff) drop-shadow(0 0 1px #ffffff) drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35));
-  --logo-filter: grayscale(1) brightness(.25);
+  --logo-filter: brightness(0) invert(1);
   --logo-opacity: .75;
   --dock-accent: #1c1c20;
   --dock-accent-rgb: 28, 28, 32;
@@ -808,7 +808,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 
 .dock__logo {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, calc(-78% - 15px)); z-index: 0;
   width: min(520px, 92vw); height: auto; pointer-events: none; user-select: none;
-  filter: var(--logo-filter); /* branco no tema noite, colorido no dia */
+  filter: var(--logo-filter); /* branco nos dois temas */
   opacity: var(--logo-opacity);
 }
 
@@ -932,6 +932,19 @@ h1, h2, h3 { margin: 0; font-weight: 600; letter-spacing: -0.02em; line-height: 
 /* Tela inicial sem pasta: título, campo de busca centralizado e o botão de carregar ao lado, no meio da tela */
 .app--home { display: flex; flex-direction: column; min-height: 100vh; }
 .app--home .dock { margin-top: auto; margin-bottom: auto; }
+
+/* Fundo da tela inicial: a foto cobre a janela inteira, atrás do logo e do campo de busca.
+   Fica num pseudo-elemento fixo, porque o .app tem largura máxima e a foto não pode parar na coluna.
+   Cada tema tem a sua foto: a escura no noite, a azul no dia. */
+.app--home::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: url("./assets/home-bg.png") center / cover no-repeat;
+}
+:root[data-theme="day"] .app--home::before { background-image: url("./assets/home-bg-day.png"); }
+/* Tema dia: ajuda e alternar tema do cabeçalho ficam brancos sobre o fundo azul (o escuro não aparecia).
+   Só o cabeçalho: .tool-toggle também é usado nas ferramentas do visualizador, que são claras. */
+:root[data-theme="day"] .app__controls .tool-toggle { color: #fff; }
+:root[data-theme="day"] .app__controls .tool-toggle:hover { color: #fff; background: rgba(255, 255, 255, .18); }
 
 /* Visualização do painel de busca: cabeçalho, alternância grade/lista e lista por subpasta */
 .search-live__head { display: flex; align-items: center; gap: var(--s-2); padding: 10px var(--s-3) 6px var(--s-4); }
